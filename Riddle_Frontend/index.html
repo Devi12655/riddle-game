@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>పొడుపు కథలు</title>
+
+<style>
+
+/* 🌙 RESET (IMPORTANT FIX) */
+html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;   /* 🚫 remove scrollbar */
+}
+
+/* 🌙 NIGHT SKY (FIXED – no band) */
+body {
+    font-family: 'Segoe UI';
+    background: radial-gradient(circle at 50% 20%, #0b1220, #020617 70%);
+    color: #facc15;
+    position: relative;
+}
+
+/* ✨ fireflies */
+.firefly {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    background: #facc15;
+    border-radius: 50%;
+    box-shadow: 0 0 10px #facc15;
+    animation: fly 8s infinite ease-in-out;
+}
+
+@keyframes fly {
+    0% { transform: translateY(100vh); opacity: 0; }
+    50% { opacity: 1; }
+    100% { transform: translateY(-10vh); opacity: 0; }
+}
+
+/* 🧱 MAIN LAYOUT (FIXED CENTER) */
+.main {
+    min-height: 100vh;   /* 🔥 FIX */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 80px;
+}
+
+/* 👵 CHARACTER */
+.character img {
+    width: 260px;
+    animation: floatAmmamma 3s ease-in-out infinite;
+}
+
+@keyframes floatAmmamma {
+    0% { transform: translateY(0px); }
+    50% { transform: translateY(-10px); }
+    100% { transform: translateY(0px); }
+}
+
+/* 📜 CARD */
+.card {
+    background: rgba(30, 41, 59, 0.85);
+    backdrop-filter: blur(12px);
+    padding: 30px;
+    border-radius: 20px;
+    width: 420px;
+    text-align: center;
+    box-shadow: 0 0 30px rgba(250, 204, 21, 0.3);
+}
+
+/* title */
+h2 {
+    text-shadow: 0 0 10px #facc15;
+}
+
+/* options */
+.option {
+    background: #1e293b;
+    margin: 10px 0;
+    padding: 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    color: white;
+    transition: 0.3s;
+}
+
+.option:hover {
+    background: #334155;
+    transform: scale(1.03);
+}
+
+/* buttons */
+button {
+    margin: 10px;
+    padding: 10px 15px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-weight: bold;
+    transition: 0.3s;
+}
+
+.play { background: #22c55e; color:white; }
+.submit { background: #ef4444; color:white; }
+.next { background: #3b82f6; color:white; }
+.stop { background: #facc15; color:black; }
+
+button:hover {
+    transform: scale(1.1);
+}
+
+/* result */
+#result {
+    margin-top: 10px;
+    color: white;
+    font-size: 18px;
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- ✨ fireflies -->
+<div class="firefly" style="left:10%; animation-delay:0s;"></div>
+<div class="firefly" style="left:30%; animation-delay:2s;"></div>
+<div class="firefly" style="left:60%; animation-delay:4s;"></div>
+<div class="firefly" style="left:80%; animation-delay:6s;"></div>
+
+<div class="main">
+
+    <!-- 👵 LEFT SIDE --> 
+<div class="character">
+    <img id="ammamma" src="ammamma-normal.png">
+</div>
+
+<!-- 📜 CARD -->
+<div class="card">
+
+    <h2>🧠 పొడుపు కథలు</h2>
+
+    <!-- ▶ START -->
+    <div id="start">
+        <button class="play" onclick="startGame()">Play 🎮</button>
+    </div>
+
+    <!-- 🧩 QUIZ -->
+    <div id="quiz" style="display:none;">
+        <p id="question"></p>
+
+        <div id="options"></div>
+
+        <button class="submit" onclick="submitAnswer()">Submit</button>
+        <button class="next" onclick="nextQuestion()">Next ➡️</button>
+        <button class="stop" onclick="stopGame()">Stop ⛔</button>
+
+        <p id="result"></p>
+    </div>
+
+    <!-- 🎉 END SCREEN (ADD HERE 👇) -->
+    <div id="end" style="display:none; text-align:center;">
+        <h2>🎉 ధన్యవాదాలు!</h2>
+        <p>మీరు అన్ని పొడుపు కథలు పూర్తి చేసారు 👏</p>
+
+    </div>
+
+</div>
+</div>
+
+<audio id="ammammaAudio" preload="auto"></audio>
+
+<script>
+
+let currentId = 1;
+let selected = "";
+
+const imageMap = {
+    normal: "ammamma-normal.png",
+    happy: "ammamma-happy.png",
+    sad: "ammamma-sad.png"
+};
+
+const audioMap = {
+    normal: "normal.mp3",
+    happy: "happy.mp3",
+    sad: "sad.mp3"
+};
+
+const ammammaImage = document.getElementById("ammamma");
+const ammammaAudio = document.getElementById("ammammaAudio");
+
+function setMood(mood){
+    ammammaImage.src = imageMap[mood];
+}
+
+function playMoodAudio(mood){
+    const audioFile = audioMap[mood];
+    if(!audioFile){
+        return;
+    }
+
+    ammammaAudio.pause();
+    ammammaAudio.currentTime = 0;
+    ammammaAudio.src = audioFile;
+
+    const playPromise = ammammaAudio.play();
+    if(playPromise && typeof playPromise.then === "function"){
+        playPromise.catch(() => {});
+    }
+}
+
+function startGame(){
+    document.getElementById("start").style.display = "none";
+    document.getElementById("quiz").style.display = "block";
+    loadQuestion();
+}
+
+function loadQuestion(){
+    fetch(`http://localhost:8080/riddle/${currentId}`)
+    .then(res => {
+
+        // 🔥 if no content (end reached)
+        if(res.status === 204){
+            showEnd();
+            return null;
+        }
+
+        // if empty body
+        return res.text();
+    })
+    .then(text => {
+
+        if(!text){   // 👉 empty response
+            showEnd();
+            return;
+        }
+
+        let data = JSON.parse(text);
+
+        document.getElementById("question").innerText = data.question;
+
+        let options = [
+            data.option1,
+            data.option2,
+            data.option3,
+            data.option4
+        ];
+
+        let letters = ["A","B","C","D"];
+
+        let html = "";
+        options.forEach((opt, i) => {
+            html += `<div class="option" onclick="select('${letters[i]}', this)">
+                        ${letters[i]} : ${opt}
+                    </div>`;
+        });
+
+        document.getElementById("options").innerHTML = html;
+
+        setMood("normal");
+        playMoodAudio("normal");
+    });
+}
+function showEnd(){
+    document.getElementById("quiz").style.display = "none";
+    document.getElementById("end").style.display = "block";
+    ammammaAudio.pause();
+    ammammaAudio.currentTime = 0;
+}
+function select(val, el){
+    selected = val;
+    document.querySelectorAll(".option").forEach(o => o.style.background="#1e293b");
+    el.style.background="#16a34a";
+}
+
+function submitAnswer(){
+    fetch(`http://localhost:8080/answer/${currentId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ answer: selected })
+    })
+    .then(res => res.text())
+    .then(data => {
+
+        document.getElementById("result").innerText = data;
+
+        // ✅ fixed condition
+        if(data.startsWith("Correct")){
+            setMood("happy");
+            playMoodAudio("happy");
+        } else {
+            setMood("sad");
+            playMoodAudio("sad");
+        }
+    });
+}
+function nextQuestion(){
+    currentId++;
+    selected = "";
+    document.getElementById("result").innerText = "";
+    loadQuestion();   // 👉 this will decide end
+}
+function stopGame(){
+    document.getElementById("quiz").style.display = "none";
+    document.getElementById("start").style.display = "block";
+
+    currentId = 1;
+    selected = "";
+    document.getElementById("result").innerText = "";
+    setMood("normal");
+    ammammaAudio.pause();
+    ammammaAudio.currentTime = 0;
+}
+
+setMood("normal");
+
+</script>
+
+</body>
+</html>
